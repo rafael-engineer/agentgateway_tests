@@ -1,6 +1,8 @@
 # Agentgateway local test harness
 
-This repository is a local integration-test harness for running [agentgateway](https://github.com/agentgateway/agentgateway) behind Kubernetes and verifying that it can expose an OpenAI-compatible chat-completions endpoint, including smoke checks, response-shape checks, and local rate-limiting behavior. The suite is designed for a machine that already has a working OpenAI API key and the Kubernetes tooling needed to run a local cluster with Podman. <sup>[1](https://github.com/agentgateway/agentgateway) [2](https://agentgateway.dev/docs/kubernetes/latest/quickstart/) [3](https://agentgateway.dev/docs/kubernetes/latest/quickstart/install/) [12](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.5.1) [13](https://podman.io/docs/installation)</sup>
+Prepared by Rafael da Silva Santos, Senior Analyst, Cloud Engineering at Avanade. GitHub: [rafael-engineer](https://github.com/rafael-engineer) | Contact: [contact@rafael.engineer](mailto:contact@rafael.engineer)
+
+This repository is a local integration-test harness for running [agentgateway](https://github.com/agentgateway/agentgateway) behind Kubernetes and verifying that it can expose an OpenAI-compatible chat-completions endpoint, including smoke checks, response-shape checks, and local rate-limiting behavior. The suite is designed for a machine that already has a working OpenAI API key and the Kubernetes tooling needed to run a local cluster with Podman. <sup>[1](https://github.com/agentgateway/agentgateway) [2](https://agentgateway.dev/docs/kubernetes/latest/quickstart/) [3](https://agentgateway.dev/docs/kubernetes/latest/quickstart/install/) [13](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.5.1) [14](https://podman.io/docs/installation)</sup>
 
 ## What this tests
 
@@ -15,7 +17,7 @@ The tests in this repo focus on the path from a local client to `http://localhos
 Before running the suite, the person running it should already have:
 
 - A local Kubernetes cluster created with Kind and backed by Podman. <sup>[2](https://agentgateway.dev/docs/kubernetes/latest/quickstart/) [13](https://podman.io/docs/installation)</sup>
-- `kubectl`, `helm`, and `kind` installed and available in the shell. <sup>[3](https://agentgateway.dev/docs/kubernetes/latest/quickstart/install/) [12](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.5.1)</sup>
+- `kubectl`, `helm`, and `kind` installed and available in the shell. <sup>[3](https://agentgateway.dev/docs/kubernetes/latest/quickstart/install/) [13](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.5.1)</sup>
 - Python 3.11+ with `pip` available. <sup>[1](https://github.com/agentgateway/agentgateway)</sup>
 - A personal OpenAI API key. This repository does not provide one. <sup>[5](https://agentgateway.dev/docs/kubernetes/latest/quickstart/llm/)</sup>
 
@@ -31,6 +33,17 @@ The repo assumes the gateway is reachable at `http://localhost:8080`, usually vi
 - `pytest.ini` configures markers, timeouts, and test discovery.
 - `.env.example` shows the environment variables that should be copied into `.env`.
 
+## Why these steps exist
+
+This guide is intentionally a little more explanatory than a raw command list, because it is meant to help new team members understand the shape of the local setup, not just copy commands.
+
+- The Gateway API CRD install gives Kubernetes the resource types that agentgateway needs before any `Gateway`, `HTTPRoute`, or policy objects can work.
+- The Helm commands install the agentgateway control plane and its CRDs into `agentgateway-system`, which is what turns those Kubernetes resources into a running proxy.
+- The `Gateway` manifest creates the local proxy entrypoint that listens on port 80 and exposes it through the Service you port-forward to `localhost:8080`.
+- The `Secret`, `AgentgatewayBackend`, and `HTTPRoute` manifests connect your personal OpenAI key to a named backend and then route `/` traffic to that backend.
+- The rate-limit policy attaches to the `openai` route and is what the concurrency test exercises when it expects `429` responses.
+- The CEL context reference is useful when a future change needs request attributes, backend metadata, LLM metadata, or identity data inside policies. <sup>[11](https://agentgateway.dev/docs/standalone/latest/reference/cel/) [12](https://agentgateway.dev/docs/standalone/latest/reference/cel/cel-context/)</sup>
+
 ## Install prerequisites
 
 Use the section for your operating system. These sections are collapsed by default for easier scanning. Podman is the common dependency across all three paths. <sup>[13](https://podman.io/docs/installation) [3](https://agentgateway.dev/docs/kubernetes/latest/quickstart/install/)</sup>
@@ -38,7 +51,7 @@ Use the section for your operating system. These sections are collapsed by defau
 <details>
 <summary>Windows</summary>
 
-1. Install Podman Desktop from the official Podman installation guide. <sup>[13](https://podman.io/docs/installation)</sup>
+1. Install Podman Desktop from the official Podman installation guide. <sup>[14](https://podman.io/docs/installation)</sup>
 2. Install Kind, kubectl, and Helm. The simplest path on Windows is Winget:
 
 	 ```powershell
@@ -72,7 +85,7 @@ Use the section for your operating system. These sections are collapsed by defau
 <details>
 <summary>macOS</summary>
 
-1. Install Podman from the official Podman installation guide. <sup>[13](https://podman.io/docs/installation)</sup>
+1. Install Podman from the official Podman installation guide. <sup>[14](https://podman.io/docs/installation)</sup>
 2. Install Kind, kubectl, and Helm. Homebrew is the easiest route:
 
 	 ```bash
@@ -105,7 +118,7 @@ Use the section for your operating system. These sections are collapsed by defau
 <details>
 <summary>Linux (Ubuntu)</summary>
 
-1. Install Podman from the official Podman installation guide. <sup>[13](https://podman.io/docs/installation)</sup>
+1. Install Podman from the official Podman installation guide. <sup>[14](https://podman.io/docs/installation)</sup>
 2. Install Kind, kubectl, and Helm. One straightforward path is:
 
 	 ```bash
@@ -143,11 +156,11 @@ Use the section for your operating system. These sections are collapsed by defau
 kind create cluster
 ```
 
-If Kind cannot find Podman, make sure the `KIND_EXPERIMENTAL_PROVIDER` environment variable is set in the current shell and that a new shell was opened after persisting it. <sup>[2](https://agentgateway.dev/docs/kubernetes/latest/quickstart/) [13](https://podman.io/docs/installation)</sup>
+If Kind cannot find Podman, make sure the `KIND_EXPERIMENTAL_PROVIDER` environment variable is set in the current shell and that a new shell was opened after persisting it. <sup>[2](https://agentgateway.dev/docs/kubernetes/latest/quickstart/) [14](https://podman.io/docs/installation)</sup>
 
 ## Install Gateway API and agentgateway
 
-The test harness expects the Gateway API CRDs and the agentgateway control plane to be installed in the cluster. The exact release you use can follow the current agentgateway release stream, but the repository is aligned with the current Kubernetes Gateway API `v1.5.1` release. <sup>[3](https://agentgateway.dev/docs/kubernetes/latest/quickstart/install/) [12](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.5.1) [1](https://github.com/agentgateway/agentgateway/releases)</sup>
+The test harness expects the Gateway API CRDs and the agentgateway control plane to be installed in the cluster. The exact release you use can follow the current agentgateway release stream, but the repository is aligned with the current Kubernetes Gateway API `v1.5.1` release. <sup>[3](https://agentgateway.dev/docs/kubernetes/latest/quickstart/install/) [13](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.5.1) [1](https://github.com/agentgateway/agentgateway/releases)</sup>
 
 ```bash
 kubectl apply --server-side --force-conflicts -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.5.1/standard-install.yaml
@@ -439,7 +452,7 @@ The suite will skip automatically if the gateway is unreachable, which usually m
 - If every test is skipped, confirm that `kubectl port-forward svc/agentgateway-proxy -n agentgateway-system 8080:80` is still active.
 - If you get `401` or `403` from the chat endpoint, check that `OPENAI_API_KEY` is valid and that the `openai-secret` Kubernetes secret was created in `agentgateway-system`.
 - If `429` never appears in the rate-limit test, verify that the policy with `requests: 3`, `unit: Seconds`, and `burst: 3` is installed on the route. <sup>[7](https://agentgateway.dev/docs/kubernetes/latest/migrate/examples/rate-limiting/) [8](https://agentgateway.dev/docs/standalone/latest/configuration/policies/conditional-policies/) [9](https://agentgateway.dev/docs/standalone/latest/configuration/policies/attachment/)</sup>
-- If Kind cannot start with Podman, re-check the Podman installation and the persisted `KIND_EXPERIMENTAL_PROVIDER` setting. <sup>[13](https://podman.io/docs/installation)</sup>
+- If Kind cannot start with Podman, re-check the Podman installation and the persisted `KIND_EXPERIMENTAL_PROVIDER` setting. <sup>[14](https://podman.io/docs/installation)</sup>
 
 ## Documentation and videos
 
@@ -456,12 +469,13 @@ The suite will skip automatically if the gateway is unreachable, which usually m
 9. Attachment points: [Standalone attachment points](https://agentgateway.dev/docs/standalone/latest/configuration/policies/attachment/)
 10. Content routing: [Kubernetes content-based routing](https://agentgateway.dev/docs/kubernetes/latest/llm/content-routing/)
 11. CEL reference: [Standalone CEL expressions](https://agentgateway.dev/docs/standalone/latest/reference/cel/)
-12. Gateway API release: [Gateway API v1.5.1](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.5.1)
-13. Podman installation: [Podman installation docs](https://podman.io/docs/installation)
+12. CEL context: [Standalone CEL context reference](https://agentgateway.dev/docs/standalone/latest/reference/cel/cel-context/)
+13. Gateway API release: [Gateway API v1.5.1](https://github.com/kubernetes-sigs/gateway-api/releases/tag/v1.5.1)
+14. Podman installation: [Podman installation docs](https://podman.io/docs/installation)
 
 ### Videos
 
-14. Sebastian Maniak intro video: [YouTube](https://www.youtube.com/watch?v=vhoIDikmG_w)
-15. Sebastian Maniak agentgateway video: [YouTube](https://www.youtube.com/watch?v=LFoUbTsg-lk)
+15. Sebastian Maniak intro video: [YouTube](https://www.youtube.com/watch?v=vhoIDikmG_w)
+16. Sebastian Maniak agentgateway video: [YouTube](https://www.youtube.com/watch?v=LFoUbTsg-lk)
 
-Sebastian Maniak is a cloud architect, technology evangelist, and open-source maintainer who helps advocate for agentgateway. <sup>[14](https://www.youtube.com/watch?v=vhoIDikmG_w) [15](https://www.youtube.com/watch?v=LFoUbTsg-lk)</sup>
+Sebastian Maniak is a cloud architect, technology evangelist, and open-source maintainer who helps advocate for agentgateway. <sup>[15](https://www.youtube.com/watch?v=vhoIDikmG_w) [16](https://www.youtube.com/watch?v=LFoUbTsg-lk)</sup>
