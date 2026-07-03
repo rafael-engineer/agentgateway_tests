@@ -26,7 +26,7 @@ def model() -> str:
 
     Returns the LLM_MODEL environment variable or defaults to gpt-4o.
     """
-    return os.getenv("LLM_MODEL", "gtp-4o")
+    return os.getenv("LLM_MODEL", "gpt-4o")
 
 
 @pytest.fixture(scope="session")
