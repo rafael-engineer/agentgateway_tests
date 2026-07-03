@@ -16,7 +16,7 @@ chat_path = "/v1/chat/completions"
 # ------- happy path -------
 
 @pytest.mark.chat_completion
-class testchatcompletionhappypath:
+class TestChatCompletionHappyPath:
     def test_returns_assistant_message(self, client, model, system_user_messages):
         """gateway must return an assistant message with non-empty content."""
         response = client.post(
@@ -63,7 +63,7 @@ class testchatcompletionhappypath:
 # ------- parameter forwarding -------
 
 @pytest.mark.chat_completion
-class testparameterforwarding:
+class TestParameterForwarding:
     @pytest.mark.parametrize("temperature", [0.0, 0.7, 1.0])
     def test_temperature_is_accepted(self, client, model, minimal_messages, temperature):
         """the gateway must forward 'temperature' to the backend."""
@@ -95,7 +95,7 @@ class testparameterforwarding:
 # ------- error handling -------
 
 @pytest.mark.chat_completion
-class testerrorhandling:
+class TestErrorHandling:
     @pytest.mark.parametrize("missing", ["messages"])
     def test_rejects_payload_missing_required_fields(
             self, client, model, minimal_messages, missing
