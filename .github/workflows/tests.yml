@@ -1,0 +1,86 @@
+name: Integration Tests
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest-html pytest-json-report
+
+      - name: Run tests (report always generated)
+        id: run_tests
+        continue-on-error: true
+        run: |
+          pytest \
+            --html=report.html --self-contained-html \
+            --json-report --json-report-file=report.json \
+            --junitxml=junit.xml \
+            -v || true
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-html-report
+          path: report.html
+          retention-days: 30
+
+      - name: Upload JSON report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-json-report
+          path: report.json
+          retention-days: 30
+
+      - name: Publish test summary
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: Pytest Results
+          path: junit.xml
+          reporter: java-junit
+          fail-on-error: false
+
+      # -------------------------------------------------------------
+      # FUTURE GATE — enable when a real environment is deployed.
+      # Fails the job if more than 70% of tests fail.
+      # Commented out because tests currently are local (no gateway in CI).
+      # -------------------------------------------------------------
+      # - name: Enforce 70% failure threshold
+      #   if: always()
+      #   run: |
+      #     python - <<'PY'
+      #     import json, sys
+      #     with open("report.json") as f:
+      #         data = json.load(f)
+      #     summary = data.get("summary", {})
+      #     total = summary.get("total", 0)
+      #     failed = summary.get("failed", 0)
+      #     if total == 0:
+      #         print("No tests ran; skipping gate.")
+      #         sys.exit(0)
+      #     ratio = failed / total
+      #     print(f"Failed {failed}/{total} = {ratio:.0%}")
+      #     if ratio > 0.70:
+      #         print("More than 70% failed — failing the build.")
+      #         sys.exit(1)
+      #     PY
